@@ -76,6 +76,10 @@ let confetti = null;
 // LED blink interval
 let ledInterval = null;
 
+// Audio
+let currentAudio = null;          // Currently playing HTMLAudioElement
+let availableAudio = [];          // Indices of songs not yet played this game
+
 /* ================================================================
    SECTION 3: DOM REFERENCES (cached for performance)
    ================================================================ */
@@ -356,7 +360,16 @@ function startSpinning() {
   DOM.spinHint.textContent = 'Bấm để dừng vòng quay!';
 
   startLEDs();
-  animateSpinFree();
+
+  // Start audio; begin wheel animation exactly when audio starts playing
+  const audioPromise = playSpinAudio();
+  if (audioPromise && typeof audioPromise.then === 'function') {
+    audioPromise
+      .then(() => animateSpinFree())
+      .catch(() => animateSpinFree()); // fallback if audio is blocked/missing
+  } else {
+    animateSpinFree();
+  }
 }
 
 /** rAF loop for free spinning phase */
@@ -368,7 +381,7 @@ function animateSpinFree() {
   animFrameId = requestAnimationFrame(animateSpinFree);
 }
 
-/** Phase 2: User clicks stop → decelerate to target */
+/** Phase 2: User clicks stop → decelerate over 1 second then stop */
 function stopSpinning() {
   wheelState = 'stopping';
   cancelAnimationFrame(animFrameId);
@@ -380,12 +393,34 @@ function stopSpinning() {
   DOM.spinBtnIcon.textContent = '⏳';
   DOM.spinHint.textContent = 'Đang dừng...';
 
-  // Pick winner and compute landing angle
-  const winnerIndex = selectPrizeByProbability();
-  const winner = currentPrizes[winnerIndex];
-  targetRotation = calculateTargetAngle(winnerIndex);
+  const startVelocity = wheelVelocity;
+  const duration = 1000; // 1 second
+  const startTime = performance.now();
 
-  animateToTarget(winner);
+  function decelStep(timestamp) {
+    const elapsed = timestamp - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    // ease-out: velocity decreases from startVelocity to 0
+    const currentVelocity = startVelocity * (1 - progress);
+
+    wheelRotation += currentVelocity;
+    DOM.wheelCanvas.style.transform = `rotate(${wheelRotation}deg)`;
+
+    if (progress < 1) {
+      animFrameId = requestAnimationFrame(decelStep);
+    } else {
+      // Determine winner from final position
+      const N = currentPrizes.length;
+      const segDeg = 360 / N;
+      const currentNorm = ((wheelRotation % 360) + 360) % 360;
+      const angleUnderPointer = (360 - currentNorm + 360) % 360;
+      const winnerIndex = Math.floor(angleUnderPointer / segDeg) % N;
+      const winner = currentPrizes[winnerIndex];
+      onWheelStop(winner);
+    }
+  }
+
+  animFrameId = requestAnimationFrame(decelStep);
 }
 
 /**
@@ -420,6 +455,7 @@ function animateToTarget(winner) {
 function onWheelStop(winner) {
   wheelState = 'idle';
   stopLEDs();
+  stopSpinAudio();
 
   // Reset button
   DOM.spinBtn.classList.remove('spinning', 'stopping');
@@ -701,6 +737,8 @@ function resetGame() {
   DOM.spinHint.textContent    = 'Bấm để bắt đầu quay!';
 
   stopLEDs();
+  stopSpinAudio();
+  availableAudio = []; // reset audio pool on new game
   saveState();
   refreshAllUI();
   showToast('Game đã được reset!', 'success');
@@ -712,12 +750,14 @@ function resetGame() {
 
 /** Full UI refresh — call after any prize list change */
 function refreshAllUI() {
-  drawWheel();
+  // Restore visibility FIRST so clientWidth is correct when drawWheel() runs
+  updateNoPrizesVisibility();
   renderPrizeList();
   renderHistory();
   setupCards();
   setupBoxes();
-  updateNoPrizesVisibility();
+  // Defer drawWheel until after the browser has applied the display change
+  requestAnimationFrame(() => drawWheel());
 }
 
 /** Render the admin prize list */
@@ -957,7 +997,49 @@ class ConfettiEffect {
 }
 
 /* ================================================================
-   SECTION 16: LED LIGHTS (decorative ring around wheel)
+   SECTION 16: AUDIO
+   ================================================================ */
+
+/**
+ * Pick a random unused song from musicAudio, create an Audio element,
+ * and start playing it. Returns the play() Promise so the caller can
+ * wait until the browser has actually begun audio output before
+ * starting the wheel animation — guaranteeing A/V sync.
+ */
+function playSpinAudio() {
+  // Refill pool when all songs have been used
+  if (!availableAudio.length) {
+    availableAudio = musicAudio.map((_, i) => i);
+  }
+
+  // Pick and remove a random entry from the pool
+  const poolIdx  = Math.floor(Math.random() * availableAudio.length);
+  const audioIdx = availableAudio.splice(poolIdx, 1)[0];
+
+  stopSpinAudio(); // clean up any leftover audio
+
+  currentAudio      = new Audio(musicAudio[audioIdx]);
+  currentAudio.loop = true;
+
+  // play() returns a Promise that resolves when audio has actually started
+  const playPromise = currentAudio.play();
+  if (playPromise !== undefined) {
+    playPromise.catch(err => console.warn('Audio play failed:', err));
+  }
+  return playPromise || Promise.resolve();
+}
+
+/** Stop and discard the current spin audio */
+function stopSpinAudio() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+}
+
+/* ================================================================
+   SECTION 17: LED LIGHTS (decorative ring around wheel)
    ================================================================ */
 
 function createLEDs() {
@@ -1013,7 +1095,7 @@ function stopLEDs() {
 }
 
 /* ================================================================
-   SECTION 17: TOAST NOTIFICATIONS
+   SECTION 18: TOAST NOTIFICATIONS
    ================================================================ */
 
 function showToast(message, type = '') {
@@ -1035,7 +1117,7 @@ function showToast(message, type = '') {
 }
 
 /* ================================================================
-   SECTION 18: UTILITY FUNCTIONS
+   SECTION 19: UTILITY FUNCTIONS
    ================================================================ */
 
 /** Check if a string looks like an image URL rather than an emoji */
@@ -1075,7 +1157,7 @@ function escapeHtml(str) {
 }
 
 /* ================================================================
-   SECTION 19: EVENT LISTENERS
+   SECTION 20: EVENT LISTENERS
    ================================================================ */
 
 function setupEventListeners() {
@@ -1158,7 +1240,7 @@ function handleAddPrize() {
 }
 
 /* ================================================================
-   SECTION 20: BOOTSTRAP
+   SECTION 21: BOOTSTRAP
    ================================================================ */
 
 document.addEventListener('DOMContentLoaded', init);

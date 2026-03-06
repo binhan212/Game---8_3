@@ -43,14 +43,14 @@ const defaultPrizes = [
   {
     id: 5,
     name: "Giải Jackpot độc đắc",
-    description: "Giải Jackpot độc đắc — Được yêu cầu 1 trong các sếp tặng quà (nhưng quà tinh thần hoặc vật là theo ý sếp).",
+    description: "Được yêu cầu 1 trong các sếp tặng quà (quà tinh thần hoặc vật chất là theo ý sếp).",
     image: "🎰",
     probability: 1
   },
   {
     id: 6,
     name: "Vé Concert: Không bao giờ quên",
-    description: "Vé Concert mang tên: Không bao giờ quên — Các anh em cùng hát tặng cho chị em 1 bài hát.",
+    description: "Các anh em cùng hát tặng chị em 1 bài hát thật ý nghĩa.",
     image: "🎤",
     probability: 1
   },
@@ -83,3 +83,15 @@ const defaultPrizes = [
     probability: 1
   }
 ];
+const musicAudio = [
+  "audio/bai1.mp3",
+  "audio/bai2.mp3",
+  "audio/bai3.mp3",
+  "audio/bai4.mp3",
+  "audio/bai5.mp3",
+  "audio/bai6.mp3",
+  "audio/bai7.mp3",
+  "audio/bai8.mp3",
+  "audio/bai9.mp3",
+  "audio/bai10.mp4"
+]
