@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎰 Vòng Quay Trúng Thưởng</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎰</text></svg>">
+</head>
+<body>
+
+  <!-- ===== CONFETTI CANVAS (full-screen overlay) ===== -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- ===== BACKGROUND DECORATIONS ===== -->
+  <div class="bg-decoration">
+    <div class="bg-circle bg-circle-1"></div>
+    <div class="bg-circle bg-circle-2"></div>
+    <div class="bg-circle bg-circle-3"></div>
+  </div>
+
+  <!-- ===== MAIN APP ===== -->
+  <div class="app">
+
+    <!-- HEADER -->
+    <header class="header">
+      <h1 class="header-title">
+        <span class="header-icon">🎰</span>
+        Vòng Quay Trúng Thưởng
+        <span class="header-icon">🎰</span>
+      </h1>
+      <p class="header-subtitle">Thử vận may của bạn ngay hôm nay!</p>
+    </header>
+
+    <!-- MODE SELECTOR TABS -->
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="wheel">
+        <span class="mode-icon">🎡</span> Wheel Spin
+      </button>
+      <button class="mode-tab" data-mode="card">
+        <span class="mode-icon">🃏</span> Card Flip
+      </button>
+      <button class="mode-tab" data-mode="box">
+        <span class="mode-icon">📦</span> Lucky Box
+      </button>
+    </div>
+
+    <!-- MAIN LAYOUT: Game + Admin -->
+    <main class="main-layout">
+
+      <!-- ===== HISTORY SECTION (LEFT) ===== -->
+      <aside class="history-section">
+        <div class="panel history-panel">
+          <h3 class="panel-title">📜 Lịch sử trúng thưởng</h3>
+          <div id="history-list" class="history-list">
+            <p class="history-empty">Chưa có lượt quay nào.</p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ===== GAME SECTION (CENTER) ===== -->
+      <section class="game-section">
+
+        <!-- WHEEL MODE -->
+        <div id="wheel-mode" class="game-mode active">
+          <div class="wheel-outer">
+            <div class="wheel-pointer">▼</div>
+            <div class="wheel-frame">
+              <div class="wheel-leds" id="wheel-leds"></div>
+              <canvas id="wheel-canvas" width="760" height="760"></canvas>
+            </div>
+          </div>
+          <button id="spin-btn" class="btn-spin">
+            <span class="btn-spin-icon">🎯</span>
+            <span class="btn-spin-text">QUAY</span>
+          </button>
+          <p class="spin-hint" id="spin-hint">Bấm để bắt đầu quay!</p>
+        </div>
+
+        <!-- CARD FLIP MODE -->
+        <div id="card-mode" class="game-mode">
+          <p class="mode-instruction">✨ Chọn một lá bài để bốc thăm!</p>
+          <div class="cards-grid" id="cards-grid"></div>
+        </div>
+
+        <!-- LUCKY BOX MODE -->
+        <div id="box-mode" class="game-mode">
+          <p class="mode-instruction">🎁 Chọn một hộp quà may mắn!</p>
+          <div class="boxes-grid" id="boxes-grid"></div>
+        </div>
+
+        <!-- NO PRIZES MESSAGE -->
+        <div id="no-prizes-msg" class="no-prizes hidden">
+          <span class="no-prizes-icon">🎊</span>
+          <p>Đã hết giải thưởng!</p>
+          <p class="no-prizes-sub">Bấm <strong>Reset Game</strong> để chơi lại.</p>
+        </div>
+      </section>
+
+      <!-- ===== ADMIN SECTION ===== -->
+      <aside class="admin-section">
+
+        <!-- ADMIN PANEL -->
+        <div class="panel admin-panel">
+          <h2 class="panel-title">⚙️ Quản lý giải thưởng</h2>
+
+          <!-- Add Prize Form -->
+          <div class="add-form">
+            <h3 class="form-title">➕ Thêm giải thưởng</h3>
+            <div class="form-group">
+              <input type="text" id="input-name" placeholder="Tên giải (VD: Voucher 200K)" maxlength="20">
+            </div>
+            <div class="form-group">
+              <input type="text" id="input-desc" placeholder="Mô tả chi tiết" maxlength="200">
+            </div>
+            <div class="form-group">
+              <input type="text" id="input-image" placeholder="Emoji hoặc URL ảnh (VD: 🎁)">
+            </div>
+            <div class="form-group">
+              <input type="number" id="input-prob" placeholder="Trọng số (mặc định: 5)" min="1" max="100">
+            </div>
+            <button id="btn-add" class="btn-add">
+              <span>➕</span> Thêm giải
+            </button>
+          </div>
+
+          <!-- Prize List -->
+          <div class="prize-list-section">
+            <h3 class="form-title">📋 Danh sách giải (<span id="prize-count">0</span>)</h3>
+            <div id="prize-list" class="prize-list"></div>
+          </div>
+
+          <!-- Reset Button -->
+          <button id="btn-reset" class="btn-reset">🔄 Reset Game</button>
+        </div>
+
+      </aside>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+      <p>🎰 Lucky Wheel Game &copy; 2026 — Chúc bạn may mắn! 🍀</p>
+    </footer>
+  </div>
+
+  <!-- ===== WIN MODAL ===== -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <button id="modal-close-x" class="modal-close-x" title="Đóng">&times;</button>
+
+      <div class="modal-celebration">✨🎉✨</div>
+      <h2 class="modal-heading">Chúc mừng bạn đã trúng!</h2>
+
+      <div class="modal-prize-name" id="modal-prize-name"></div>
+
+      <button id="btn-show-detail" class="btn-detail">
+        🎁 Xem chi tiết quà tặng
+      </button>
+
+      <div id="modal-detail" class="modal-detail hidden">
+        <div id="modal-prize-image" class="modal-prize-image"></div>
+        <p id="modal-prize-desc" class="modal-prize-desc"></p>
+      </div>
+
+      <button id="btn-close-modal" class="btn-continue">
+        Tiếp tục chơi ▶
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== SCRIPTS ===== -->
+  <script src="prizes.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
